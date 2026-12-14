@@ -1,0 +1,381 @@
+{
+  "version": 2,
+  "tables": [
+    {
+      "name": "plans",
+      "sql": "CREATE TABLE plans(id INTEGER PRIMARY KEY AUTOINCREMENT, previous INTEGER REFERENCES plans(id) ON DELETE SET NULL, improvement TEXT NOT NULL)",
+      "columns": [
+        {
+          "cid": 0,
+          "name": "id",
+          "type": "INTEGER",
+          "notnull": 0,
+          "dflt_value": null,
+          "pk": 1
+        },
+        {
+          "cid": 1,
+          "name": "previous",
+          "type": "INTEGER",
+          "notnull": 0,
+          "dflt_value": null,
+          "pk": 0
+        },
+        {
+          "cid": 2,
+          "name": "improvement",
+          "type": "TEXT",
+          "notnull": 1,
+          "dflt_value": null,
+          "pk": 0
+        }
+      ],
+      "relations": [
+        {
+          "id": 0,
+          "seq": 0,
+          "table": "plans",
+          "from": "previous",
+          "to": "id",
+          "on_update": "NO ACTION",
+          "on_delete": "SET NULL",
+          "match": "NONE"
+        }
+      ]
+    },
+    {
+      "name": "versions",
+      "sql": "CREATE TABLE versions(id INTEGER PRIMARY KEY AUTOINCREMENT, plan INTEGER NOT NULL REFERENCES plans(id) ON DELETE CASCADE, title TEXT NOT NULL, start TEXT NOT NULL, end TEXT NOT NULL, priority TEXT NOT NULL, goal TEXT NOT NULL, minutes INTEGER NOT NULL, saved TEXT DEFAULT CURRENT_TIMESTAMP)",
+      "columns": [
+        {
+          "cid": 0,
+          "name": "id",
+          "type": "INTEGER",
+          "notnull": 0,
+          "dflt_value": null,
+          "pk": 1
+        },
+        {
+          "cid": 1,
+          "name": "plan",
+          "type": "INTEGER",
+          "notnull": 1,
+          "dflt_value": null,
+          "pk": 0
+        },
+        {
+          "cid": 2,
+          "name": "title",
+          "type": "TEXT",
+          "notnull": 1,
+          "dflt_value": null,
+          "pk": 0
+        },
+        {
+          "cid": 3,
+          "name": "start",
+          "type": "TEXT",
+          "notnull": 1,
+          "dflt_value": null,
+          "pk": 0
+        },
+        {
+          "cid": 4,
+          "name": "end",
+          "type": "TEXT",
+          "notnull": 1,
+          "dflt_value": null,
+          "pk": 0
+        },
+        {
+          "cid": 5,
+          "name": "priority",
+          "type": "TEXT",
+          "notnull": 1,
+          "dflt_value": null,
+          "pk": 0
+        },
+        {
+          "cid": 6,
+          "name": "goal",
+          "type": "TEXT",
+          "notnull": 1,
+          "dflt_value": null,
+          "pk": 0
+        },
+        {
+          "cid": 7,
+          "name": "minutes",
+          "type": "INTEGER",
+          "notnull": 1,
+          "dflt_value": null,
+          "pk": 0
+        },
+        {
+          "cid": 8,
+          "name": "saved",
+          "type": "TEXT",
+          "notnull": 0,
+          "dflt_value": "CURRENT_TIMESTAMP",
+          "pk": 0
+        }
+      ],
+      "relations": [
+        {
+          "id": 0,
+          "seq": 0,
+          "table": "plans",
+          "from": "plan",
+          "to": "id",
+          "on_update": "NO ACTION",
+          "on_delete": "CASCADE",
+          "match": "NONE"
+        }
+      ]
+    },
+    {
+      "name": "tasks",
+      "sql": "CREATE TABLE tasks(id INTEGER PRIMARY KEY AUTOINCREMENT, plan INTEGER NOT NULL REFERENCES plans(id) ON DELETE CASCADE, title TEXT NOT NULL, due TEXT NOT NULL, priority TEXT NOT NULL, tag TEXT NOT NULL, minutes INTEGER NOT NULL)",
+      "columns": [
+        {
+          "cid": 0,
+          "name": "id",
+          "type": "INTEGER",
+          "notnull": 0,
+          "dflt_value": null,
+          "pk": 1
+        },
+        {
+          "cid": 1,
+          "name": "plan",
+          "type": "INTEGER",
+          "notnull": 1,
+          "dflt_value": null,
+          "pk": 0
+        },
+        {
+          "cid": 2,
+          "name": "title",
+          "type": "TEXT",
+          "notnull": 1,
+          "dflt_value": null,
+          "pk": 0
+        },
+        {
+          "cid": 3,
+          "name": "due",
+          "type": "TEXT",
+          "notnull": 1,
+          "dflt_value": null,
+          "pk": 0
+        },
+        {
+          "cid": 4,
+          "name": "priority",
+          "type": "TEXT",
+          "notnull": 1,
+          "dflt_value": null,
+          "pk": 0
+        },
+        {
+          "cid": 5,
+          "name": "tag",
+          "type": "TEXT",
+          "notnull": 1,
+          "dflt_value": null,
+          "pk": 0
+        },
+        {
+          "cid": 6,
+          "name": "minutes",
+          "type": "INTEGER",
+          "notnull": 1,
+          "dflt_value": null,
+          "pk": 0
+        }
+      ],
+      "relations": [
+        {
+          "id": 0,
+          "seq": 0,
+          "table": "plans",
+          "from": "plan",
+          "to": "id",
+          "on_update": "NO ACTION",
+          "on_delete": "CASCADE",
+          "match": "NONE"
+        }
+      ]
+    },
+    {
+      "name": "completions",
+      "sql": "CREATE TABLE completions(task INTEGER PRIMARY KEY REFERENCES tasks(id) ON DELETE CASCADE, saved TEXT DEFAULT CURRENT_TIMESTAMP)",
+      "columns": [
+        {
+          "cid": 0,
+          "name": "task",
+          "type": "INTEGER",
+          "notnull": 0,
+          "dflt_value": null,
+          "pk": 1
+        },
+        {
+          "cid": 1,
+          "name": "saved",
+          "type": "TEXT",
+          "notnull": 0,
+          "dflt_value": "CURRENT_TIMESTAMP",
+          "pk": 0
+        }
+      ],
+      "relations": [
+        {
+          "id": 0,
+          "seq": 0,
+          "table": "tasks",
+          "from": "task",
+          "to": "id",
+          "on_update": "NO ACTION",
+          "on_delete": "CASCADE",
+          "match": "NONE"
+        }
+      ]
+    },
+    {
+      "name": "logs",
+      "sql": "CREATE TABLE logs(id INTEGER PRIMARY KEY AUTOINCREMENT, task INTEGER NOT NULL REFERENCES tasks(id) ON DELETE CASCADE, start TEXT NOT NULL, end TEXT NOT NULL, minutes INTEGER NOT NULL, reason TEXT NOT NULL)",
+      "columns": [
+        {
+          "cid": 0,
+          "name": "id",
+          "type": "INTEGER",
+          "notnull": 0,
+          "dflt_value": null,
+          "pk": 1
+        },
+        {
+          "cid": 1,
+          "name": "task",
+          "type": "INTEGER",
+          "notnull": 1,
+          "dflt_value": null,
+          "pk": 0
+        },
+        {
+          "cid": 2,
+          "name": "start",
+          "type": "TEXT",
+          "notnull": 1,
+          "dflt_value": null,
+          "pk": 0
+        },
+        {
+          "cid": 3,
+          "name": "end",
+          "type": "TEXT",
+          "notnull": 1,
+          "dflt_value": null,
+          "pk": 0
+        },
+        {
+          "cid": 4,
+          "name": "minutes",
+          "type": "INTEGER",
+          "notnull": 1,
+          "dflt_value": null,
+          "pk": 0
+        },
+        {
+          "cid": 5,
+          "name": "reason",
+          "type": "TEXT",
+          "notnull": 1,
+          "dflt_value": null,
+          "pk": 0
+        }
+      ],
+      "relations": [
+        {
+          "id": 0,
+          "seq": 0,
+          "table": "tasks",
+          "from": "task",
+          "to": "id",
+          "on_update": "NO ACTION",
+          "on_delete": "CASCADE",
+          "match": "NONE"
+        }
+      ]
+    },
+    {
+      "name": "reviews",
+      "sql": "CREATE TABLE reviews(plan INTEGER PRIMARY KEY REFERENCES plans(id) ON DELETE CASCADE, note TEXT NOT NULL, improvement TEXT NOT NULL)",
+      "columns": [
+        {
+          "cid": 0,
+          "name": "plan",
+          "type": "INTEGER",
+          "notnull": 0,
+          "dflt_value": null,
+          "pk": 1
+        },
+        {
+          "cid": 1,
+          "name": "note",
+          "type": "TEXT",
+          "notnull": 1,
+          "dflt_value": null,
+          "pk": 0
+        },
+        {
+          "cid": 2,
+          "name": "improvement",
+          "type": "TEXT",
+          "notnull": 1,
+          "dflt_value": null,
+          "pk": 0
+        }
+      ],
+      "relations": [
+        {
+          "id": 0,
+          "seq": 0,
+          "table": "plans",
+          "from": "plan",
+          "to": "id",
+          "on_update": "NO ACTION",
+          "on_delete": "CASCADE",
+          "match": "NONE"
+        }
+      ]
+    },
+    {
+      "name": "skills",
+      "sql": "CREATE TABLE skills(id INTEGER PRIMARY KEY CHECK(id BETWEEN 1 AND 27), saved TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);",
+      "columns": [
+        {
+          "cid": 0,
+          "name": "id",
+          "type": "INTEGER",
+          "notnull": 0,
+          "dflt_value": null,
+          "pk": 1
+        },
+        {
+          "cid": 1,
+          "name": "saved",
+          "type": "TEXT",
+          "notnull": 1,
+          "dflt_value": "CURRENT_TIMESTAMP",
+          "pk": 0
+        }
+      ],
+      "relations": [],
+      "rules": "공개 다이어리 공통 자가 점검. app.js skills 배열 순서대로 역량 1개당 ID 3개(1~27), 행이 있으면 체크됨. saved UTC."
+    }
+  ],
+  "timezone": "Asia/Seoul",
+  "dates": "계획 start~end 및 due는 YYYY-MM-DD 양끝 포함. logs start/end는 서울 현지 YYYY-MM-DDTHH:mm, 종료>시작. saved는 UTC YYYY-MM-DD HH:mm:ss",
+  "minutes": "정수 분, 실행은 종료-시작",
+  "rules": "계획별 versions 최소 id가 원본, 최대 id가 현재. 마감일로 기간 필터. 미완료이고 서울 오늘 이전 마감이면 지연. 사유 있는 할 일은 한 번만 포함. 완료는 completions 행 존재 여부. 차이=실제 합-예상 합. 삭제 시 하위 기록 연쇄 삭제. previous는 이전 계획, improvement는 회고 개선점 사본."
+}

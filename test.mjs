@@ -6,8 +6,17 @@ process.env.PORT='0'
 const {server}=await import('./local.mjs')
 await new Promise(resolve=>server.once('listening',resolve))
 const url='http://127.0.0.1:'+server.address().port+'/api'
+const request=(path,data,cookie='')=>fetch(url.replace('/api',path),{method:data?'POST':'GET',headers:{cookie,'content-type':'application/json'},body:JSON.stringify(data)})
+const password=crypto.randomUUID()
+async function account(name,action='register'){
+ const r=await request('/auth',{action,name,password})
+ assert.equal(r.status,200)
+ return r.headers.get('set-cookie').split(';')[0]
+}
+let cookie=await account('alpha')
+
 async function api(b){
- const r=await fetch(url,b?{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(b)}:{})
+ const r=await fetch(url,b?{method:'POST',headers:{cookie,'content-type':'application/json'},body:JSON.stringify(b)}:{headers:{cookie}})
  assert.equal(r.status,200);return r.json()
 }
 try{
@@ -57,7 +66,20 @@ if(!$('#list').innerHTML.includes('완료 취소')||$('#list').innerHTML.include
  assert.equal((await api()).completions.length,0)
  await api({kind:'tasks',id:2,remove:true})
  assert.equal((await api()).logs.length,1)
+ const alpha=cookie
+ cookie=await account('beta')
+ assert.equal((await api()).plans.length,0)
+ assert.equal((await api()).skills.length,0)
+ for(const op of [{...plan,id},{...plan,parent:id},{kind:'tasks',id:1,remove:true},{kind:'reviews',id},{kind:'completions',id:1},{kind:'logs',parent:1},{kind:'logs',id:1,remove:true}]) assert.equal((await request('/api',op,cookie)).status,404)
+ const other=await api(plan)
+ assert.equal((await request('/api',{kind:'plans',id:other.id,remove:true},alpha)).status,404)
+ assert.equal((await request('/api')).status,401)
+ await request('/auth',{action:'logout'},alpha)
+ assert.equal((await request('/api',undefined,alpha)).status,401)
+ cookie=await account('alpha','login')
+ assert.equal((await api()).plans.length,2)
  console.log('PASS')
+
 }finally{server.close()}
 
 

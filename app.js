@@ -1,3 +1,65 @@
+async function auth(data){
+ const r=await fetch('/auth',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)})
+ if(r.ok)return location.reload()
+ throw Error(r.status===409?'이미 사용 중인 아이디입니다.':'아이디와 비밀번호를 확인하세요.')
+}
+function signIn(){
+ root.innerHTML=`<section class="login"><small>STUDY DIARY　 /　 T07</small><h1>공부 방법 플랜</h1><p>내 계획과 실행, 회고를 한곳에서 관리하세요.</p>
+ <form id="access"><label>아이디<input name="name" required pattern="[A-Za-z0-9_]{4,32}" autocomplete="username" placeholder="영문, 숫자, 밑줄 4~32자"></label>
+ <label>비밀번호<input name="password" type="password" autocomplete="current-password" required minlength="12" maxlength="128" placeholder="12~128자"></label>
+ <button value="login">로그인</button> <button value="register">회원가입</button>
+ <p role="alert"></p></form><small>새 계정은 빈 다이어리로 시작합니다. 이전 공개 기록은 별도로 보관됩니다.</small></section>`
+ $('#access').onsubmit=async e=>{
+   e.preventDefault()
+   try{await auth({action:e.submitter.value,...Object.fromEntries(new FormData(e.target))})}
+   catch(err){$('#access p').textContent=err.message}
+ }
+}
+function observe(){
+ let box=$('#observe')
+ if(!box){box=document.createElement('details');box.id='observe';$('#manage').before(box)}
+ const list=db.observations||[], days=list.filter(x=>x.step), change=days.length===2&&!list.some(x=>!x.step)
+ const total=a=>a.reduce((s,x)=>s+x.rate,0)
+ const avg=a=>a.length?(total(a)/a.length).toFixed(1)+'%':'—'
+ const today=days.some(x=>x.day===kst().slice(0,10))
+ const inputs=change?'<label>앞 이틀의 결과를 보고 규칙을 변경하는 이유<textarea required maxlength="500"></textarea></label>':
+ [1,2,3].map(i=>'<label>목표 '+i+'<input type="text" required maxlength="250" placeholder="목표 · 예상 시간 · 성공 기준"></label><label><input type="checkbox"> 완료</label>').join('')
+ box.innerHTML='<summary>5일 관찰 · '+days.length+' / 5일</summary><p>목표 3개를 각각 20~30분 단계로 나누면 완료율이 높아질까?</p><p>서울 기준 하루 한 번, 완료 수 ÷ 3 × 100을 정수로 반올림합니다. 1~2일차는 나누지 않고, 3~5일차는 단계만 나눕니다. ALEPH에도 별도로 기록하세요.</p>'+
+ list.map(x=>'<p><b>'+esc(x.saved.replace('T',' '))+' · '+(x.step?x.step+'일차 '+x.rate+'%':'규칙 변경')+'</b><br>'+esc(x.detail)+'</p>').join('')+
+ '<p>일별 완료율 합계 '+total(days)+'% · 평균 '+avg(days)+'<br>변경 전 '+avg(days.slice(0,2))+' · 변경 후 '+avg(days.slice(2))+'</p>'+
+ (days.length===5?'관찰 완료':today&&!change?'오늘 기록을 저장했습니다.':'<form id="recordDay">'+inputs+'<button>'+(change?'규칙 1회 변경':(days.length+1)+'일차 결과 저장')+'</button></form>')
+ const entry=$('#recordDay')
+ if(entry)entry.onsubmit=async e=>{
+   e.preventDefault()
+   if(!confirm('확정 후 수정할 수 없습니다. '+(change?'3일차 시작 전에 규칙을 변경할까요?':'오늘 학습을 마치고 결과를 저장할까요?')))return
+   const data=change?{reason:entry.querySelector('textarea').value}:{goals:Array.from(entry.querySelectorAll('[type=text]'),x=>x.value),done:Array.from(entry.querySelectorAll('[type=checkbox]'),x=>x.checked)}
+   try{
+     const r=await fetch('/api?observe',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)})
+     if(r.status===401)return location.reload()
+     if(!r.ok)throw Error()
+     await load()
+   }catch{alert('날짜와 중복 목표, 연결 상태를 확인하세요.')}
+ }
+}
+function showAccount(){
+ if(!$('#manage')){
+   $('aside').insertAdjacentHTML('afterend','<details id="manage"><summary>계정 관리</summary><form id="security"><label>현재 비밀번호<input type="password" autocomplete="current-password" name="password" required maxlength="128"></label><label>새 비밀번호 (변경 시 12자 이상)<input type="password" autocomplete="new-password" name="next" maxlength="128"></label><button value="change">비밀번호 변경</button><p>변경하면 모든 기기에서 로그아웃됩니다. 계정을 삭제하면 계획, 실행, 회고와 체크 기록이 모두 삭제되며 복구할 수 없습니다.</p><button value="delete">계정 삭제</button><p role="alert"></p></form></details>')
+   $('#security').onsubmit=async e=>{
+     e.preventDefault()
+     const action=e.submitter.value, data=Object.fromEntries(new FormData(e.target))
+     const msg=$('#security [role=alert]')
+     if(action==='change'&&(data.next.length<12||data.next===data.password)){msg.textContent='기존과 다른 12자 이상의 새 비밀번호를 입력하세요.';return}
+     if(action==='delete'&&!confirm('계정과 모든 기록을 영구 삭제할까요?'))return
+     try{await auth({action,...data})}catch{msg.textContent='처리하지 못했습니다. 비밀번호와 로그인 상태를 확인하세요.'}
+     e.target.reset()
+   }
+ }
+
+ $('#export').hidden=$('#logout').hidden=false
+ $('#logout').onclick=()=>auth({action:'logout'}).catch(()=>alert('로그아웃에 실패했습니다. 연결 후 다시 시도하세요.'))
+ window.onpageshow=e=>{if(e.persisted)location.reload()}
+}
+
 const $=s=>document.querySelector(s),root=$('#root'),dialog=$('dialog'),form=$('form')
 let db,pid,tab=0,metric=-1,busy=false,f={}
 const esc=v=>String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
@@ -59,9 +121,12 @@ function course(today=kst().slice(0,10)){
 }
 
 async function load(){
- const res=await fetch('/api');if(!res.ok)throw Error()
- db=await res.json()
- if(!current(pid))pid=db.plans.at(-1)?.id
+ const res=await fetch('/api');if(res.status===401)return signIn();if(!res.ok)throw Error()
+ db=await res.json();showAccount();observe()
+ if(!current(pid)){
+ const lastTask=db.tasks.find(t=>t.id===db.logs.at(-1)?.task)
+ pid=lastTask?.plan??db.plans.at(-1)?.id
+ }
  render()
 }
 const skills=[
@@ -141,7 +206,7 @@ async function save(b){
  if(busy)return
  busy=true
  try{
- const r=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)})
+ const r=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});if(r.status===401)return location.reload()
  if(!r.ok){alert('저장 실패 · 필수 항목과 기간을 확인하세요. 실행 종료는 시작보다 늦어야 합니다.');return}
  const data=await r.json()
  if(b.kind==='plans'&&!b.id){pid=data.id;tab=0;if(location.hash==='#skills')history.replaceState(null,'',location.pathname);f={}}
@@ -166,8 +231,8 @@ document.onclick=e=>{
  if(a==='skill'){skillIndex=id;render();return $('.skillcard').scrollIntoView({block:'nearest'})}
  if(a==='checkskill')return save({kind:'skills',id,remove:db.skills.some(x=>x.id===id)})
  if(a==='practice')return edit('plans',0,null,{title:skills[id][0]+' 실습',goal:skills[id][4]})
- if(a==='tab'){tab=id;location.hash=id===3?'skills':'';metric=-1;return render()}
- if(a==='metric'){metric=id;render();return $('#evidence').scrollIntoView({block:'nearest'})}
+ if(a==='tab'){tab=id;history.replaceState(null,'',id===3?'#skills':location.pathname);metric=-1;return render()}
+ if(a==='metric'){metric=id;render();return $('#evidence').scrollIntoView({block:'start'})}
  if(a==='reset'){f.from=f.to='';return render()}
  if(a==='completions'||a==='-completions')return save({kind:'completions',id,remove:a.startsWith('-')})
  if(a.startsWith('-')){if(confirm('이 항목과 하위 기록을 모두 삭제할까요? 복구할 수 없습니다.'))save({kind:a.slice(1),id,remove:true});return}
@@ -180,6 +245,8 @@ if(typeof window!=='undefined'){
  window.onhashchange=()=>{if(location.hash==='#skills')tab=3;else if(tab===3)tab=0;if(db)render()}
 }
 load().catch(()=>root.textContent='서버에서 기록을 불러오지 못했습니다. 연결 후 새로고침하세요.')
+
+
 
 
 

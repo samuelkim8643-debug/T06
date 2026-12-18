@@ -3,7 +3,7 @@
   "tables": [
     {
       "name": "plans",
-      "sql": "CREATE TABLE plans(id INTEGER PRIMARY KEY AUTOINCREMENT, previous INTEGER REFERENCES plans(id) ON DELETE SET NULL, improvement TEXT NOT NULL)",
+      "sql": "CREATE TABLE plans(id INTEGER PRIMARY KEY AUTOINCREMENT, previous INTEGER REFERENCES plans(id) ON DELETE SET NULL, improvement TEXT NOT NULL, owner INTEGER REFERENCES accounts(id))",
       "columns": [
         {
           "cid": 0,
@@ -28,11 +28,29 @@
           "notnull": 1,
           "dflt_value": null,
           "pk": 0
+        },
+        {
+          "cid": 3,
+          "name": "owner",
+          "type": "INTEGER",
+          "notnull": 0,
+          "dflt_value": null,
+          "pk": 0
         }
       ],
       "relations": [
         {
           "id": 0,
+          "seq": 0,
+          "table": "accounts",
+          "from": "owner",
+          "to": "id",
+          "on_update": "NO ACTION",
+          "on_delete": "NO ACTION",
+          "match": "NONE"
+        },
+        {
+          "id": 1,
           "seq": 0,
           "table": "plans",
           "from": "previous",
@@ -351,7 +369,7 @@
     },
     {
       "name": "skills",
-      "sql": "CREATE TABLE skills(id INTEGER PRIMARY KEY CHECK(id BETWEEN 1 AND 27), saved TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);",
+      "sql": "CREATE TABLE skills(id INTEGER PRIMARY KEY CHECK(id BETWEEN 1 AND 27), saved TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)",
       "columns": [
         {
           "cid": 0,
@@ -370,12 +388,134 @@
           "pk": 0
         }
       ],
-      "relations": [],
-      "rules": "공개 다이어리 공통 자가 점검. app.js skills 배열 순서대로 역량 1개당 ID 3개(1~27), 행이 있으면 체크됨. saved UTC."
+      "relations": []
+    },
+    {
+      "name": "accounts",
+      "sql": "CREATE TABLE accounts(id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT UNIQUE NOT NULL, salt TEXT NOT NULL, verifier TEXT NOT NULL)",
+      "columns": [
+        {
+          "cid": 0,
+          "name": "id",
+          "type": "INTEGER",
+          "notnull": 0,
+          "dflt_value": null,
+          "pk": 1
+        },
+        {
+          "cid": 1,
+          "name": "name",
+          "type": "TEXT",
+          "notnull": 1,
+          "dflt_value": null,
+          "pk": 0
+        },
+        {
+          "cid": 2,
+          "name": "salt",
+          "type": "TEXT",
+          "notnull": 1,
+          "dflt_value": null,
+          "pk": 0
+        },
+        {
+          "cid": 3,
+          "name": "verifier",
+          "type": "TEXT",
+          "notnull": 1,
+          "dflt_value": null,
+          "pk": 0
+        }
+      ],
+      "relations": []
+    },
+    {
+      "name": "sessions",
+      "sql": "CREATE TABLE sessions(digest TEXT PRIMARY KEY, account INTEGER NOT NULL REFERENCES accounts(id), expires INTEGER NOT NULL)",
+      "columns": [
+        {
+          "cid": 0,
+          "name": "digest",
+          "type": "TEXT",
+          "notnull": 0,
+          "dflt_value": null,
+          "pk": 1
+        },
+        {
+          "cid": 1,
+          "name": "account",
+          "type": "INTEGER",
+          "notnull": 1,
+          "dflt_value": null,
+          "pk": 0
+        },
+        {
+          "cid": 2,
+          "name": "expires",
+          "type": "INTEGER",
+          "notnull": 1,
+          "dflt_value": null,
+          "pk": 0
+        }
+      ],
+      "relations": [
+        {
+          "id": 0,
+          "seq": 0,
+          "table": "accounts",
+          "from": "account",
+          "to": "id",
+          "on_update": "NO ACTION",
+          "on_delete": "NO ACTION",
+          "match": "NONE"
+        }
+      ]
+    },
+    {
+      "name": "marks",
+      "sql": "CREATE TABLE marks(owner INTEGER NOT NULL REFERENCES accounts(id),id INTEGER NOT NULL CHECK(id BETWEEN 1 AND 27),saved TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,PRIMARY KEY(owner,id))",
+      "columns": [
+        {
+          "cid": 0,
+          "name": "owner",
+          "type": "INTEGER",
+          "notnull": 1,
+          "dflt_value": null,
+          "pk": 1
+        },
+        {
+          "cid": 1,
+          "name": "id",
+          "type": "INTEGER",
+          "notnull": 1,
+          "dflt_value": null,
+          "pk": 2
+        },
+        {
+          "cid": 2,
+          "name": "saved",
+          "type": "TEXT",
+          "notnull": 1,
+          "dflt_value": "CURRENT_TIMESTAMP",
+          "pk": 0
+        }
+      ],
+      "relations": [
+        {
+          "id": 0,
+          "seq": 0,
+          "table": "accounts",
+          "from": "owner",
+          "to": "id",
+          "on_update": "NO ACTION",
+          "on_delete": "NO ACTION",
+          "match": "NONE"
+        }
+      ]
     }
   ],
   "timezone": "Asia/Seoul",
   "dates": "계획 start~end 및 due는 YYYY-MM-DD 양끝 포함. logs start/end는 서울 현지 YYYY-MM-DDTHH:mm, 종료>시작. saved는 UTC YYYY-MM-DD HH:mm:ss",
   "minutes": "정수 분, 실행은 종료-시작",
-  "rules": "계획별 versions 최소 id가 원본, 최대 id가 현재. 마감일로 기간 필터. 미완료이고 서울 오늘 이전 마감이면 지연. 사유 있는 할 일은 한 번만 포함. 완료는 completions 행 존재 여부. 차이=실제 합-예상 합. 삭제 시 하위 기록 연쇄 삭제. previous는 이전 계획, improvement는 회고 개선점 사본."
+  "rules": "계획별 versions 최소 id가 원본, 최대 id가 현재. 마감일로 기간 필터. 미완료이고 서울 오늘 이전 마감이면 지연. 사유 있는 할 일은 한 번만 포함. 완료는 completions 행 존재 여부. 차이=실제 합-예상 합. 삭제 시 하위 기록 연쇄 삭제. previous는 이전 계획, improvement는 회고 개선점 사본. plans.owner가 NULL인 이전 기록과 skills는 보관 전용. 계정별 체크는 marks에 저장. sessions.expires는 UTC Unix 밀리초."
 }

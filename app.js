@@ -251,3 +251,4 @@ load().catch(()=>root.textContent='서버에서 기록을 불러오지 못했습
 
 
 
+

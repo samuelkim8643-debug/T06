@@ -20,4 +20,5 @@ node local.mjs
 
 
 T06 기준 https://github.com/samuelkim8643-debug/T06/commit/a189ea2d58cd56bad9fed5c388c5a5ac6e66767f
-기존 두 저장소의 별도 이력을 병합하고 T07 구현을 유지했습니다. node verify.mjs로 양방향 단건 조회와 수정·삭제, 세션 폐기 및 임시 계정 삭제를 검사합니다. 계정 관리는 로그인 후에 열립니다.
+T06의 고정 커밋에서 분기해 T07 인증 구현을 적용했습니다. node verify.mjs로 양방향 단건 조회와 수정·삭제, 세션 폐기 및 임시 계정 삭제를 검사합니다. 계정 관리는 로그인 후에 열립니다.
+

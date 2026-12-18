@@ -69,6 +69,38 @@ export async function serve(req,db,assets){
  const filters={plans:'owner=?',versions:'plan IN ('+plans+')',tasks:'plan IN ('+plans+')',reviews:'plan IN ('+plans+')',logs:'task IN ('+tasks+')',completions:'task IN ('+tasks+')'}
  const read=t=>t==='skills'?sql('SELECT id,saved FROM marks WHERE owner=? ORDER BY id',owner):sql('SELECT * FROM '+t+' WHERE '+filters[t]+' ORDER BY 1',owner)
 
+ if(req.method==='POST'&&new URL(req.url).searchParams.has('import')){
+   const raw=await req.text()
+   if(raw.length>12000)return fail(413)
+   const data=JSON.parse(raw)
+   if(!tables.every(t=>Array.isArray(data[t]))||!data.plans.length||tables.reduce((n,t)=>n+data[t].length,0)>80)return fail(400)
+   if(await one('SELECT id FROM plans WHERE owner=?',owner))return fail(409)
+   for(const t of tables)for(const row of data[t]){
+     if(!row||typeof row!=='object'||Object.values(row).some(v=>typeof v==='string'&&/[<>]/.test(v)))return fail(400)
+     if(['versions','tasks','logs'].includes(t)&&(!Number.isSafeInteger(row.minutes)||row.minutes<1))return fail(400)
+   }
+   if(!data.plans.every(p=>data.versions.some(v=>v.plan===p.id)))return fail(400)
+   const ids=new Map(),jobs=new Map(),ops=[]
+   const valid=(map,key)=>{if(!map.has(key))throw Error();return map.get(key)}
+   const mapRows=async(table,map)=>{
+     let {n}=await one('SELECT COALESCE(MAX(id),0) n FROM '+table)
+     for(const row of data[table]){
+       if(!Number.isSafeInteger(row.id)||map.has(row.id))throw Error()
+       map.set(row.id,++n)
+     }
+   }
+   await mapRows('plans',ids);await mapRows('tasks',jobs)
+   for(const p of data.plans)ops.push(sql('INSERT INTO plans(id,previous,improvement,owner) VALUES(?,NULL,?,?)',ids.get(p.id),p.improvement,owner))
+   for(const p of data.plans)if(p.previous!=null)ops.push(sql('UPDATE plans SET previous=? WHERE id=? AND owner=?',valid(ids,p.previous),ids.get(p.id),owner))
+   for(const v of data.versions)ops.push(sql('INSERT INTO versions VALUES(NULL,?,?,?,?,?,?,?,?)',valid(ids,v.plan),v.title,v.start,v.end,v.priority,v.goal,v.minutes,v.saved))
+   for(const t of data.tasks)ops.push(sql('INSERT INTO tasks VALUES(?,?,?,?,?,?,?)',jobs.get(t.id),valid(ids,t.plan),t.title,t.due,t.priority,t.tag,t.minutes))
+   for(const l of data.logs)ops.push(sql('INSERT INTO logs VALUES(NULL,?,?,?,?,?)',valid(jobs,l.task),l.start,l.end,l.minutes,l.reason))
+   for(const c of data.completions)ops.push(sql('INSERT INTO completions VALUES(?,?)',valid(jobs,c.task),c.saved))
+   for(const r of data.reviews)ops.push(sql('INSERT INTO reviews VALUES(?,?,?)',valid(ids,r.plan),r.note,r.improvement))
+   for(const s of data.skills)ops.push(sql('INSERT INTO marks VALUES(?,?,?)',owner,s.id,s.saved))
+   await db.batch(ops)
+   return response(JSON.stringify({plans:ids.size,tasks:jobs.size}))
+ }
  const history=()=>sql('SELECT step,day,saved,detail,rate FROM observations WHERE owner=? ORDER BY CASE WHEN step=0 THEN 2.5 ELSE step END',owner)
  if(req.method==='POST'&&new URL(req.url).searchParams.has('observe')){
    const {goals,done,reason}=await req.json()
@@ -143,6 +175,8 @@ export async function serve(req,db,assets){
  return response(JSON.stringify({id:result[0].meta.last_row_id}))
  }catch{return response('{}',undefined,400)}
 }
+
+
 
 
 

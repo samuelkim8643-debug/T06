@@ -28,13 +28,30 @@ function observe(){
  list.map(x=>'<p><b>'+esc(x.saved.replace('T',' '))+' · '+(x.step?x.step+'일차 '+x.rate+'%':'규칙 변경')+'</b><br>'+esc(x.detail)+'</p>').join('')+
  '<p>일별 완료율 합계 '+total(days)+'% · 평균 '+avg(days)+'<br>변경 전 '+avg(days.slice(0,2))+' · 변경 후 '+avg(days.slice(2))+'</p>'+
  (days.length===5?'관찰 완료':today&&!change?'오늘 기록을 저장했습니다.':'<form id="recordDay">'+inputs+'<button>'+(change?'규칙 1회 변경':(days.length+1)+'일차 결과 저장')+'</button></form>')
+ const round=db.round||1
+ if(round>1)box.querySelector('summary').textContent='5일 관찰 · '+round+'회차 · '+days.length+' / 5일'
+ if(db.previous?.length){
+   box.insertAdjacentHTML('beforeend','<details><summary>이전 관찰 기록 보기</summary>'+db.previous.map(x=>'<p>'+x.round+'회차 · '+esc(x.day)+' · '+(x.step?x.step+'일차 '+x.rate+'%':'규칙 변경')+'<br>'+esc(x.detail)+'</p>').join('')+'</details>')
+ }
+ if(list.length){
+   box.insertAdjacentHTML('beforeend','<details><summary>제출 후 새 관찰 시작</summary><p>이전 기록은 보관하고 새 회차를 0일부터 시작합니다. ALEPH에서 새 관찰 시작을 등록한 경우에만 사용하세요.</p><button type="button" id="newRound">기존 기록 보관 후 새 회차 시작</button></details>')
+   $('#newRound').onclick=async e=>{
+     if(!confirm('현재 회차를 보관하고 새 5일 관찰을 시작할까요? 이전 기록은 조회와 내보내기가 가능합니다.'))return
+     e.target.disabled=true
+     try{
+       const r=await fetch('/api?observe',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({round,restart:true})})
+       if(!r.ok)throw Error()
+       await load()
+     }catch{e.target.disabled=false;alert('시작 여부를 새로고침 후 확인하세요.')}
+   }
+ }
  const entry=$('#recordDay')
  if(entry)entry.onsubmit=async e=>{
    e.preventDefault()
    if(!confirm('확정 후 수정할 수 없습니다. '+(change?'3일차 시작 전에 규칙을 변경할까요?':'오늘 학습을 마치고 결과를 저장할까요?')))return
    const data=change?{reason:entry.querySelector('textarea').value}:{goals:Array.from(entry.querySelectorAll('[type=text]'),x=>x.value),done:Array.from(entry.querySelectorAll('[type=checkbox]'),x=>x.checked)}
    try{
-     const r=await fetch('/api?observe',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)})
+     const r=await fetch('/api?observe',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...data,round})})
      if(r.status===401)return location.reload()
      if(!r.ok)throw Error()
      await load()
@@ -255,6 +272,7 @@ if(typeof window!=='undefined'){
  window.onhashchange=()=>{if(location.hash==='#skills')tab=3;else if(tab===3)tab=0;if(db)render()}
 }
 load().catch(()=>root.textContent='서버에서 기록을 불러오지 못했습니다. 연결 후 새로고침하세요.')
+
 
 
 

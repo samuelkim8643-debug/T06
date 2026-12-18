@@ -102,9 +102,23 @@ export async function serve(req,db,assets){
    return response(JSON.stringify({plans:ids.size,tasks:jobs.size}))
  }
  const history=()=>sql('SELECT step,day,saved,detail,rate FROM observations WHERE owner=? ORDER BY CASE WHEN step=0 THEN 2.5 ELSE step END',owner)
+ const rounds=()=>sql('SELECT round,step,day,saved,detail,rate FROM followups WHERE owner=? ORDER BY round,CASE WHEN step=0 THEN 2.5 ELSE step END',owner)
+ const split=(first,more)=>{
+   const round=more.at(-1)?.round||1
+   const all=[...first.map(x=>({...x,round:1})), ...more]
+   return {round,observations:all.filter(x=>x.round===round&&x.step>=0),previous:all.filter(x=>x.round<round&&x.step>=0),starts:more.filter(x=>x.step===-1)}
+ }
  if(req.method==='POST'&&new URL(req.url).searchParams.has('observe')){
-   const {goals,done,reason}=await req.json()
-   const events=(await db.batch([history()]))[0].results
+   const {goals,done,reason,restart,round:expected=1}=await req.json()
+   const [first,more]=await db.batch([history(),rounds()])
+   const {round,observations:events}=split(first.results,more.results)
+   if(round!==expected)return fail(409)
+   if(restart===true){
+     if(!events.length)return fail(409)
+     const stamp=new Date(now+32400000).toISOString().slice(0,19)+'+09:00'
+     await db.batch([sql('INSERT INTO followups VALUES(?,?, -1,?,?,?,NULL)',owner,round+1,stamp.slice(0,10),stamp,'새 관찰 시작')])
+     return response(JSON.stringify({round:round+1}))
+   }
    const days=events.filter(x=>x.step), changed=events.some(x=>!x.step)
    const saved=new Date(now+32400000).toISOString().slice(0,19)+'+09:00', day=saved.slice(0,10)
    let step=days.length+1,detail,rate=null
@@ -118,7 +132,7 @@ export async function serve(req,db,assets){
      rate=Math.round(done.filter(Boolean).length*100/3)
      detail=goals.map((g,i)=>(done[i]?'완료 ':'미완료 ')+g.trim()).join(' / ')
    }
-   await db.batch([sql('INSERT INTO observations VALUES(?,?,?,?,?,?)',owner,step,day,saved,detail,rate)])
+   await db.batch([round>1?sql('INSERT INTO followups VALUES(?,?,?,?,?,?,?)',owner,round,step,day,saved,detail,rate):sql('INSERT INTO observations VALUES(?,?,?,?,?,?)',owner,step,day,saved,detail,rate)])
    return response(JSON.stringify({step,day,rate}))
  }
  if(req.method==='GET'){
@@ -128,8 +142,8 @@ export async function serve(req,db,assets){
    const item=await one('SELECT v.* FROM versions v JOIN plans p ON v.plan=p.id WHERE p.owner=? AND p.id=? ORDER BY v.id DESC LIMIT 1',owner,Number(wanted))
    return item?response(JSON.stringify(item)):fail(404)
  }
- const results=await db.batch([...tables.map(read),history()])
- return response(JSON.stringify(Object.fromEntries([...tables,"observations"].map((t,i)=>[t,results[i].results]))))
+ const results=await db.batch([...tables.map(read),history(),rounds()])
+ return response(JSON.stringify({...Object.fromEntries(tables.map((t,i)=>[t,results[i].results])),...split(results.at(-2).results,results.at(-1).results)}))
  }
  const check=x=>{if(!x)throw Error()}
  check(req.method==='POST'&&req.headers.get('content-type')==='application/json'&&req.headers.get('sec-fetch-site')!=='cross-site')
@@ -175,6 +189,7 @@ export async function serve(req,db,assets){
  return response(JSON.stringify({id:result[0].meta.last_row_id}))
  }catch{return response('{}',undefined,400)}
 }
+
 
 
 

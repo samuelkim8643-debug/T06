@@ -60,14 +60,27 @@ const day={goals:['test1','test2','test3'],done:[true,true,false]}
 await run('alpha','/api?observe',day,200)
 await run('alpha','/api?observe',day,409)
 assert.equal((await run('alpha','/api')).observations[0].rate,67)
+await run('alpha','/api?observe',{round:1,restart:true})
+await run('alpha','/api?observe',{round:1,restart:true},409)
+await run('alpha','/api?observe',{round:2,restart:true},409)
+const fresh=await run('alpha','/api')
+assert.equal(fresh.previous[0].rate,67)
+assert.equal(fresh.observations.length,0)
+assert.equal(fresh.round,2)
+await run('alpha','/api?observe',{...day,round:2})
+await run('alpha','/api?observe',{...day,round:2},409)
+await run('beta','/auth',{name:'beta',password:pw,action:'login'})
+assert.equal((await run('beta','/api')).previous.length,0)
 await run('alpha','/auth',{action:'delete',password:pw},401)
 await run('alpha','/auth',{action:'delete',password:next})
 await run('alpha','/api',null,401)
 const audit=new DatabaseSync(process.env.TEST_DB)
 assert.equal(audit.prepare('select count(*) n from observations').get().n,0)
+assert.equal(audit.prepare('select count(*) n from followups').get().n,0)
 for(const table of ['plans','versions','accounts'])assert.equal(audit.prepare('select count(*) n from '+table).get().n,1)
 console.log('임시 alpha 삭제 후 beta 계정, 계획, 버전만 각 1건 유지')
 server.close()
+
 
 
 

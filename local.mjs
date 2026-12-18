@@ -8,6 +8,7 @@ if(!db.prepare("SELECT name FROM sqlite_master WHERE name='plans'").get())db.exe
 if(!db.prepare("SELECT name FROM sqlite_master WHERE name='skills'").get())db.exec(fs.readFileSync('drizzle/0001_skills.sql','utf8'))
 if(!db.prepare("SELECT name FROM sqlite_master WHERE name='accounts'").get())db.exec(fs.readFileSync('drizzle/0002_accounts.sql','utf8'))
 if(!db.prepare("SELECT name FROM sqlite_master WHERE name='observations'").get())db.exec(fs.readFileSync('drizzle/0003_observations.sql','utf8'))
+if(!db.prepare("SELECT name FROM sqlite_master WHERE name='followups'").get())db.exec(fs.readFileSync('drizzle/0004_followups.sql','utf8'))
 const DB={prepare:q=>({q,bind:(...args)=>({q,args})}),batch(ops){
  db.exec('BEGIN')
  try{const data=ops.map(({q,args=[]})=>{const s=db.prepare(q);return q.startsWith('SELECT')?{results:s.all(...args)}:{meta:{last_row_id:s.run(...args).lastInsertRowid}}})
@@ -19,6 +20,7 @@ export const server=http.createServer(async(req,res)=>{
  const r=await worker.fetch(new Request('http://'+req.headers.host+req.url,{method:req.method,headers:req.headers,body:body||undefined}),{DB})
  res.writeHead(r.status,Object.fromEntries(r.headers));res.end(await r.text())
 }).listen(Number(process.env.PORT||4173),'127.0.0.1')
+
 
 
 

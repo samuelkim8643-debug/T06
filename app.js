@@ -44,6 +44,16 @@ function observe(){
 function showAccount(){
  if(!$('#manage')){
    $('aside').insertAdjacentHTML('afterend','<details id="manage"><summary>계정 관리</summary><form id="security"><label>현재 비밀번호<input type="password" autocomplete="current-password" name="password" required maxlength="128"></label><label>새 비밀번호 (변경 시 12자 이상)<input type="password" autocomplete="new-password" name="next" maxlength="128"></label><button value="change">비밀번호 변경</button><p>변경하면 모든 기기에서 로그아웃됩니다. 계정을 삭제하면 계획, 실행, 회고와 체크 기록이 모두 삭제되며 복구할 수 없습니다.</p><button value="delete">계정 삭제</button><p role="alert"></p></form></details>')
+   $('#manage').insertAdjacentHTML('beforeend','<label>6번 기록 가져오기 · 계획이 없는 계정에서 본인의 JSON만 선택하세요.<input id="legacy" type="file" accept=".json"></label>')
+   $('#legacy').onchange=async e=>{
+     const file=e.target.files[0]
+     if(!file||!confirm('선택한 6번 기록을 현재 로그인한 계정에 복사할까요?'))return
+     try{
+       const r=await fetch('/api?import',{method:'POST',headers:{'Content-Type':'application/json'},body:await file.text()})
+       if(!r.ok)throw Error()
+       location.reload()
+     }catch{alert('계획이 이미 있거나 파일을 가져올 수 없습니다. 6번 백업과 로그인 상태를 확인하세요.')}
+   }
    $('#security').onsubmit=async e=>{
      e.preventDefault()
      const action=e.submitter.value, data=Object.fromEntries(new FormData(e.target))
@@ -245,6 +255,7 @@ if(typeof window!=='undefined'){
  window.onhashchange=()=>{if(location.hash==='#skills')tab=3;else if(tab===3)tab=0;if(db)render()}
 }
 load().catch(()=>root.textContent='서버에서 기록을 불러오지 못했습니다. 연결 후 새로고침하세요.')
+
 
 
 
